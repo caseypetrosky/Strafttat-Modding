@@ -23,6 +23,7 @@ namespace StraftShuffle
         public readonly ConfigEntry<float> ClusterRadius;
         public readonly ConfigEntry<OffsetBehaviour> OffsetMode;
         public readonly ConfigEntry<int> Salt;
+        public readonly ConfigEntry<bool> RandomizeEachMatch;
         public readonly ConfigEntry<KeyboardShortcut> ReportKey;
 
         public StraftShuffleConfig(ConfigFile config)
@@ -71,10 +72,18 @@ namespace StraftShuffle
                 "Log what this plugin is doing, including the deal it would make right now. "
                 + "Works in a one-player lobby, where the shuffle itself does not run.");
 
+            RandomizeEachMatch = config.Bind(
+                "Shuffle", "RandomizeEachMatch", true,
+                "Pick a fresh arrangement for every map. Without this the shuffle is keyed "
+                + "only to the round number, and since that resets at the start of each match, "
+                + "round 1 deals exactly the same spawns every time. Turn it off only if you "
+                + "want reproducible results for testing.");
+
             Salt = config.Bind(
                 "Shuffle", "Salt", 0,
-                "Change this for a different sequence of deals. Same salt plus same round "
-                + "always produces the same arrangement, which makes bugs reproducible.");
+                "Shifts the whole sequence of deals. With RandomizeEachMatch off, the same "
+                + "salt and round always produce the same arrangement, which makes bugs "
+                + "reproducible.");
         }
     }
 }

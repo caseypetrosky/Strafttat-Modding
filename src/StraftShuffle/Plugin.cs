@@ -3,6 +3,7 @@ using UnityEngine;
 using System.Collections.Generic;
 using System;
 using HarmonyLib;
+using UnityEngine.SceneManagement;
 
 namespace StraftShuffle
 {
@@ -55,6 +56,48 @@ namespace StraftShuffle
 
         private int _lastTickFrame = -1;
 
+        /// <summary>
+        /// Varies the shuffle from one map to the next.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The deal is a pure function of the round number and the salt, because
+        /// it has to be: spawning runs once per player in separate server RPCs,
+        /// and anything stateful could hand two players the same seat. But the
+        /// round number <b>resets to zero every match</b>, so with a fixed salt
+        /// the opening round of every match dealt an identical arrangement - you
+        /// started beside the same person on every new map, forever.
+        /// </para>
+        /// <para>
+        /// A value that changes per map and holds still within it fixes that
+        /// without giving up the purity the RPCs depend on. Map load is the
+        /// boundary: it never happens midway through a round, so every player's
+        /// spawn call in a given round still sees the same value.
+        /// </para>
+        /// <para>
+        /// It needs no network sync. Spawn placement happens inside a
+        /// <c>[ServerRpc]</c>, so only the host ever computes a deal, and the
+        /// resulting position replicates like any other.
+        /// </para>
+        /// </remarks>
+        internal static int MatchSeed { get; private set; } = NewMatchSeed();
+
+        /// <summary>The salt actually handed to the deal: config plus per-map variation.</summary>
+        internal static int EffectiveSalt =>
+            (Settings?.Salt?.Value ?? 0) ^ (Settings?.RandomizeEachMatch?.Value == false ? 0 : MatchSeed);
+
+        private static int NewMatchSeed()
+        {
+            // Deliberately not UnityEngine.Random: this runs once per map, and
+            // mixing the clock keeps consecutive matches unrelated even if the
+            // game's own RNG has been seeded to something fixed.
+            unchecked
+            {
+                long ticks = DateTime.UtcNow.Ticks;
+                return (int)(ticks ^ (ticks >> 32) ^ (Environment.TickCount * 2654435761L));
+            }
+        }
+
         private void Awake()
         {
             Log.Init(Logger);
@@ -71,6 +114,10 @@ namespace StraftShuffle
             // player-loop event and keeps running regardless.
             Application.onBeforeRender += OnBeforeRender;
 
+            // New map, new arrangement. See MatchSeed for why this is keyed to
+            // map load rather than to the round counter.
+            SceneManager.sceneLoaded += OnSceneLoaded;
+
             Log.Info($"detected mods: {StraftatModding.ModPresence.Summary()}");
             Log.Info(ShouldOffsetSharedPoints
                 ? "separating players who share a spawn point ourselves."
@@ -78,7 +125,8 @@ namespace StraftShuffle
 
             Log.Info(Settings.Enabled.Value
                 ? $"{Name} v{Version} loaded — spawns re-dealt each round "
-                  + $"(min {Settings.MinimumPlayers.Value} players, salt {Settings.Salt.Value})."
+                  + $"(min {Settings.MinimumPlayers.Value} players, "
+                  + $"{(Settings.RandomizeEachMatch.Value ? "randomised per map" : $"fixed salt {Settings.Salt.Value}")})."
                 : $"{Name} v{Version} loaded — disabled in config, spawns stay vanilla.");
         }
         /// <summary>Applies the configured policy against what is actually loaded.</summary>
@@ -92,6 +140,25 @@ namespace StraftShuffle
             }
         }
 
+
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            try
+            {
+                if (Settings == null || !Settings.RandomizeEachMatch.Value) return;
+
+                // The menu is not a match, and re-rolling there would waste the
+                // seed before anyone spawns.
+                if (scene.name == "MainMenu") return;
+
+                MatchSeed = NewMatchSeed();
+                Log.Info($"map '{scene.name}' loaded; new spawn arrangement (match seed {MatchSeed}).");
+            }
+            catch (Exception e)
+            {
+                Log.Error($"scene-load hook failed: {e}");
+            }
+        }
 
         private void Update() => Tick();
         private void OnBeforeRender() => Tick();
@@ -143,6 +210,8 @@ namespace StraftShuffle
                 var players = GameAccess.ConnectedPlayerIds();
                 int round = GameAccess.RoundIndex();
                 Log.Info($"round index             : {round}");
+                Log.Info($"match seed              : {MatchSeed}"
+                         + (Settings.RandomizeEachMatch.Value ? " (new each map)" : " (randomisation off)"));
                 Log.Info($"players present         : {players.Count} [{string.Join(",", players)}]");
                 Log.Info($"minimum to act          : {Settings.MinimumPlayers.Value}");
 
@@ -175,7 +244,7 @@ namespace StraftShuffle
                 Log.Info($"dry run for {sample} players (round {round}):");
                 for (int i = 0; i < sample; i++)
                 {
-                    var slot = SpawnAssignment.Assign(i, roster, points.Count, round, Settings.Salt.Value);
+                    var slot = SpawnAssignment.Assign(i, roster, points.Count, round, EffectiveSalt);
                     Log.Info($"   player {i} -> point {slot.SpawnPointIndex}"
                              + (slot.Occupants > 1
                                  ? $" (shared by {slot.Occupants}, ring {slot.Ring})"

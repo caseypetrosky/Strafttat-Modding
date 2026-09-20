@@ -47,7 +47,8 @@ fine — anyone without it is unaffected.
 | `OverrideTeamModes` | `false` | Team modes keep the game's own placement |
 | `ClusterRadius` | `0.6` | Metres apart when players share a point |
 | `SharedPointOffsets` | `Auto` | Defers to UISpawnAddon when installed |
-| `Salt` | `0` | Change for a different sequence |
+| `RandomizeEachMatch` | `true` | Fresh arrangement every map |
+| `Salt` | `0` | Shifts the sequence |
 
 ## Check it's working
 

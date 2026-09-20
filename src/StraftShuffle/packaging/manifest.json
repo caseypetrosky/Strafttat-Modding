@@ -1,6 +1,6 @@
 {
   "name": "StraftShuffle",
-  "version_number": "0.3.0",
+  "version_number": "0.3.1",
   "website_url": "",
   "description": "Re-deals spawn points every round so you stop starting next to the same player all match.",
   "dependencies": [

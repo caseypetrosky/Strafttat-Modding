@@ -222,6 +222,40 @@ class Program
             }
         }
 
+        // 8. Round 0 must not always deal the same arrangement.
+        //    Regression test for a shipped bug. The deal was keyed to
+        //    (round, salt) alone, and the round counter resets to 0 at the
+        //    start of every match - so with the default salt, the opening round
+        //    of every match dealt an identical arrangement and players started
+        //    beside the same person on every new map, forever. The mod now mixes
+        //    in a per-map seed, which is exactly the salt argument varying here.
+        Console.WriteLine("8. the opening round varies between matches");
+        foreach (int P in new[] { 3, 5, 8, 10 })
+        {
+            const int N = 4;
+            var players = Enumerable.Range(0, P).ToList();
+
+            // 200 "matches", each with its own seed, all looking at round 0.
+            var openings = new HashSet<string>();
+            for (int matchSeed = 1; matchSeed <= 200; matchSeed++)
+            {
+                var deal = players
+                    .Select(p => SpawnAssignment.Assign(p, players, N, 0, matchSeed).SpawnPointIndex)
+                    .ToList();
+                openings.Add(string.Join(",", deal));
+            }
+
+            Console.WriteLine($"   P={P}: {openings.Count} distinct openings across 200 matches");
+            Check(openings.Count > 1, $"P={P}: round 0 is identical in every match");
+            Check(openings.Count >= 10, $"P={P}: only {openings.Count} distinct openings, expected variety");
+
+            // And with a fixed seed it must still be reproducible, because the
+            // per-player server RPCs depend on that.
+            var a = players.Select(p => SpawnAssignment.Assign(p, players, N, 0, 77).SpawnPointIndex).ToList();
+            var b = players.Select(p => SpawnAssignment.Assign(p, players, N, 0, 77).SpawnPointIndex).ToList();
+            Check(a.SequenceEqual(b), $"P={P}: a fixed seed still reproduces exactly");
+        }
+
         // 6. Degenerate inputs must not throw.
         Console.WriteLine("6. edge cases");
         var none = new List<int>();

@@ -91,7 +91,7 @@ namespace StraftShuffle
                 if (points.Count == 0) return Skip("the map reports no spawn points");
 
                 int round = GameAccess.RoundIndex();
-                var slot = SpawnAssignment.Assign(playerId, players, points.Count, round, settings.Salt.Value);
+                var slot = SpawnAssignment.Assign(playerId, players, points.Count, round, Plugin.EffectiveSalt);
 
                 var point = points[slot.SpawnPointIndex];
                 if (point == null) return Skip($"spawn point {slot.SpawnPointIndex} is null");
@@ -99,7 +99,7 @@ namespace StraftShuffle
                 var position = point.position;
                 if (SpawnAssignment.NeedsOffset(slot) && Plugin.ShouldOffsetSharedPoints)
                 {
-                    double angle = SpawnAssignment.AngleFor(slot, round, settings.Salt.Value);
+                    double angle = SpawnAssignment.AngleFor(slot, round, Plugin.EffectiveSalt);
                     float radius = settings.ClusterRadius.Value;
                     // Offset in the horizontal plane only: nudging Y would drop
                     // players through the floor or float them above it.
