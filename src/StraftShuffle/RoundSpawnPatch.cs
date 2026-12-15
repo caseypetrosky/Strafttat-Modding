@@ -53,6 +53,21 @@ namespace StraftShuffle
         internal static int CrowdedCount { get; private set; }
 
         /// <summary>
+        /// How many spawns were pulled back to the authored spawn point because
+        /// the position they had been moved to had no usable floor.
+        /// </summary>
+        internal static int UngroundedCount { get; private set; }
+
+        /// <summary>
+        /// The standability test handed to the clearance search. Declared here
+        /// so the physics stays out of SpawnClearance, which is pure.
+        /// </summary>
+        private static Func<GroundPoint, bool> Standable(float referenceY, StraftShuffleConfig settings) =>
+            candidate => GroundCheck.TryFindStanding(
+                candidate.X, candidate.Z, referenceY,
+                settings.MaxGroundStep.Value, settings.RequireRoomToStand.Value, out _);
+
+        /// <summary>
         /// Why the last spawn was or was not re-dealt.
         /// </summary>
         /// <remarks>
@@ -117,24 +132,52 @@ namespace StraftShuffle
                         (float)Math.Cos(angle) * radius, 0f, (float)Math.Sin(angle) * radius);
                 }
 
+                // The authored spawn point's height is the reference for every
+                // ground test below: the game snapped it to the floor at map
+                // load, so floor near it is this spot's floor.
+                float groundReferenceY = point.position.y;
+                bool snap = settings.SnapToGround.Value;
+
                 // Step clear of anyone already standing here. Spawns are
                 // sequential, so this sees the players placed before us.
                 var clearance = default(Clearance);
                 if (settings.AvoidOccupiedSpawns.Value && GameAccess.CanSeeSpawnedPlayers)
                 {
                     float radius = GameAccess.SpawnPointRadius(__instance, slot.SpawnPointIndex, 3f);
+
                     clearance = SpawnClearance.Find(
                         new GroundPoint(position.x, position.z),
                         GameAccess.SpawnedPlayerPositions(__instance),
                         settings.MinimumSeparation.Value,
-                        radius * settings.SearchRadiusFraction.Value);
+                        radius * settings.SearchRadiusFraction.Value,
+                        snap ? Standable(groundReferenceY, settings) : null);
 
-                    // Only x and z move. Nudging y would drop a player through
-                    // the floor or leave them hanging above it.
                     position = new Vector3(clearance.Position.X, position.y, clearance.Position.Z);
 
                     if (clearance.Moved) NudgedCount++;
                     else if (clearance.GaveUp) CrowdedCount++;
+                }
+
+                // Settle onto the real floor. This applies to any sideways move,
+                // whether it came from sharing a point or from stepping clear,
+                // because both change the ground underneath.
+                if (snap && (position.x != point.position.x || position.z != point.position.z))
+                {
+                    if (GroundCheck.TryFindStanding(position.x, position.z, groundReferenceY,
+                                                    settings.MaxGroundStep.Value,
+                                                    settings.RequireRoomToStand.Value,
+                                                    out var standing))
+                    {
+                        position = standing;
+                    }
+                    else
+                    {
+                        // No usable floor where we were going to put them. The
+                        // authored spawn point is known good, so use it as-is
+                        // rather than leaving someone in the air.
+                        position = point.position;
+                        UngroundedCount++;
+                    }
                 }
 
                 var rotation = Quaternion.Euler(0f, point.eulerAngles.y, 0f);

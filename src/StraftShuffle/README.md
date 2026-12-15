@@ -201,9 +201,37 @@ moved out of it. If every candidate is taken the player is spawned at the dealt
 position anyway and the report counts it — an overlapping spawn is recoverable,
 a missing one is not.
 
+## Ground
+
+Moving a player sideways changes the floor beneath them. Keeping the spawn
+point's own height would leave them hovering on a downslope, sunk into an
+upslope, or dropped into nothing at a ledge. The game does not hit this for its
+authored points because `SpawnPoint.Awake` snaps each one down at map load:
+
+```csharp
+Ray ray = new Ray(transform.position, Vector3.down);
+if (Physics.Raycast(ray, out RaycastHit hit, 10f))
+    transform.position = hit.point + Vector3.up * 0.2f;
+```
+
+`GroundCheck` does the same for any position this mod moves a player to, with
+the same 0.2 m lift, plus two tests the authored points do not need: the floor
+must be within `MaxGroundStep` of the spawn point's height, which is what
+rejects pits and the far side of ledges, and there must be room to stand, which
+rejects the inside of a crate or a wall whose face the downward ray passed
+through. Layers are left to Unity's defaults exactly as the game's own snap
+does, and triggers are ignored.
+
+The test is passed *into* the clearance search as a delegate rather than done
+inside it, so candidates off a ledge are skipped during the search instead of
+being discovered afterwards — while `SpawnClearance` itself stays free of Unity
+types and testable. If no candidate has usable floor, the player is placed on
+the authored spawn point, which the game has already grounded.
+
 `SpawnClearance` is pure, with no Unity types, and tested off the game in
 `tests/SpawnClearanceTests`: ten players dealt to a single point are all placed
-without overlap.
+without overlap, and with a simulated cliff edge every placed player ends up on
+the standable side.
 
 ## Design notes
 

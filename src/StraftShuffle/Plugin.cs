@@ -204,6 +204,14 @@ namespace StraftShuffle
                             : !GameAccess.CanSeeSpawnedPlayers ? "UNAVAILABLE (cannot read spawned players)"
                             : $"on, {Settings.MinimumSeparation.Value}m apart"));
                 Log.Info($"spawns moved clear      : {RoundSpawnPatch.NudgedCount}");
+                Log.Info($"ground snapping         : "
+                         + (Settings.SnapToGround.Value
+                            ? $"on (floor within {Settings.MaxGroundStep.Value}m"
+                              + (Settings.RequireRoomToStand.Value ? ", room to stand required)" : ")")
+                            : "OFF - moved players keep the spawn point's height"));
+                if (RoundSpawnPatch.UngroundedCount > 0)
+                    Log.Info($"pulled back to spawn point: {RoundSpawnPatch.UngroundedCount} "
+                             + "(no usable floor where they would have gone)");
                 if (RoundSpawnPatch.CrowdedCount > 0)
                     Log.Warn($"spawns with nowhere clear: {RoundSpawnPatch.CrowdedCount} "
                              + "- lower MinimumSeparation or raise SearchRadiusFraction.");

@@ -27,6 +27,9 @@ namespace StraftShuffle
         public readonly ConfigEntry<bool> AvoidOccupiedSpawns;
         public readonly ConfigEntry<float> MinimumSeparation;
         public readonly ConfigEntry<float> SearchRadiusFraction;
+        public readonly ConfigEntry<bool> SnapToGround;
+        public readonly ConfigEntry<float> MaxGroundStep;
+        public readonly ConfigEntry<bool> RequireRoomToStand;
         public readonly ConfigEntry<KeyboardShortcut> ReportKey;
 
         public StraftShuffleConfig(ConfigFile config)
@@ -96,6 +99,27 @@ namespace StraftShuffle
                     + "spawn point's own radius. Staying inside that radius keeps them on ground "
                     + "the map author laid out, rather than pushing them into a wall.",
                     new AcceptableValueRange<float>(0.1f, 1f)));
+
+            SnapToGround = config.Bind(
+                "Collision", "SnapToGround", true,
+                "Put moved players on the actual ground. Moving someone sideways changes the "
+                + "floor beneath them, so keeping the spawn point's height would leave them "
+                + "hovering on a downslope or sunk into an upslope. The game snaps its own "
+                + "spawn points this way at map load; this does the same for moved ones.");
+
+            MaxGroundStep = config.Bind(
+                "Collision", "MaxGroundStep", 1.5f,
+                new ConfigDescription(
+                    "How far the floor may sit above or below the spawn point, in metres, for a "
+                    + "position to count as usable. This is what stops anyone being dropped into "
+                    + "a pit or off a ledge next to a spawn point; such positions are skipped.",
+                    new AcceptableValueRange<float>(0.1f, 10f)));
+
+            RequireRoomToStand = config.Bind(
+                "Collision", "RequireRoomToStand", true,
+                "Also check there is space above the floor, so nobody is placed inside a crate, "
+                + "a pillar or a wall. Turn off only if spawns are being rejected on a map where "
+                + "they look fine.");
 
             RandomizeEachMatch = config.Bind(
                 "Shuffle", "RandomizeEachMatch", true,

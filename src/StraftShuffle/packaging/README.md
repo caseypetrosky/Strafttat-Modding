@@ -48,6 +48,15 @@ The game does try this itself and doesn't succeed: its respawn check asks how
 many colliders are near a spawn point but passes an empty buffer, so the answer
 is always zero and it takes the spot regardless of who is standing there.
 
+## And not in the floor
+
+Moving a player sideways changes the ground under them, so a moved spawn is put
+on the actual floor rather than kept at the spawn point's height — otherwise
+they would hover on a downslope and sink into an upslope. Positions with no
+floor under them, with floor far below (a pit or a ledge), or with no room to
+stand (inside a crate or a wall) are skipped. If nowhere nearby works, the
+player is placed on the authored spawn point itself, which is known good.
+
 ## Settings
 
 `BepInEx/config/straftshuffle.cfg`
@@ -64,6 +73,9 @@ is always zero and it takes the spot regardless of who is standing there.
 | `AvoidOccupiedSpawns` | `true` | Don't spawn on top of another player |
 | `MinimumSeparation` | `1.0` | Metres players must spawn apart |
 | `SearchRadiusFraction` | `0.8` | How far a player may be moved, as a fraction of the spawn point's radius |
+| `SnapToGround` | `true` | Put moved players on the real floor |
+| `MaxGroundStep` | `1.5` | How far the floor may sit from the spawn point, in metres |
+| `RequireRoomToStand` | `true` | Skip spots inside crates, pillars or walls |
 
 ## Check it's working
 

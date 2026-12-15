@@ -101,11 +101,21 @@ namespace StraftShuffle
         /// inside the spawn point's own radius matters: that area is authored
         /// ground, so a player moved within it does not end up in a wall.
         /// </param>
+        /// <param name="isStandable">
+        /// Optional test for whether a position is somewhere a player can
+        /// actually stand: on ground, not inside geometry, not off a ledge.
+        /// Passed in rather than done here because answering it needs the
+        /// physics scene, while the search order below does not — so the order
+        /// stays testable off the game. The dealt position is never rejected by
+        /// it: that one is an authored spawn point, which the game has already
+        /// snapped to the ground.
+        /// </param>
         public static Clearance Find(
             GroundPoint dealt,
             IReadOnlyList<GroundPoint> occupied,
             float minSeparation,
-            float maxDistance)
+            float maxDistance,
+            Func<GroundPoint, bool> isStandable = null)
         {
             // Nothing to avoid, or avoidance switched off by its own parameters.
             if (occupied == null || occupied.Count == 0 || minSeparation <= 0f)
@@ -134,13 +144,21 @@ namespace StraftShuffle
                         dealt.Z + (float)Math.Sin(angle) * radius);
 
                     considered++;
-                    if (IsClear(candidate, occupied, minSeparation))
-                        return new Clearance(candidate, moved: true, gaveUp: false, considered);
+                    if (!IsClear(candidate, occupied, minSeparation)) continue;
+
+                    // Clear of other players, but is there floor under it? A
+                    // position off a ledge or inside a rock is worse than a
+                    // crowded one.
+                    if (isStandable != null && !isStandable(candidate)) continue;
+
+                    return new Clearance(candidate, moved: true, gaveUp: false, considered);
                 }
             }
 
-            // Everywhere nearby is taken. Spawn at the dealt position anyway -
-            // an overlapping spawn is recoverable, a missing one is not.
+            // Everywhere nearby is taken or unusable. Fall back to the dealt
+            // position: it is an authored spawn point, so it is at worst
+            // crowded, never in mid-air. An overlapping spawn is recoverable;
+            // one inside the scenery is not.
             return new Clearance(dealt, moved: false, gaveUp: true, considered);
         }
 

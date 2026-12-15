@@ -109,6 +109,51 @@ class Program
                       $"placed players {i} and {j} are {placed[i].DistanceTo(placed[j]):F2}m apart");
         Check(placed.Count >= 8, $"only fitted {placed.Count} players around one point");
 
+        // 9. The ground test must actually gate candidates. This is what keeps
+        //    a moved player out of mid-air: the search skips anywhere without
+        //    floor, rather than taking the first spot that is merely free of
+        //    other players.
+        Console.WriteLine("9. unstandable candidates are skipped");
+
+        // A cliff edge: everything with x > 0 is a drop.
+        Func<GroundPoint, bool> onLedge = p => p.X <= 0.001f;
+        var occupiedCentre = new List<GroundPoint> { P(0, 0) };
+
+        for (int trial = 0; trial < 200; trial++)
+        {
+            var r = SpawnClearance.Find(P(0, 0), occupiedCentre, SEP, MAX, onLedge);
+            if (!r.GaveUp && r.Moved)
+                Check(onLedge(r.Position), $"trial {trial}: moved onto ground the test rejected");
+        }
+        var ledge = SpawnClearance.Find(P(0, 0), occupiedCentre, SEP, MAX, onLedge);
+        Check(ledge.Moved && onLedge(ledge.Position), "still finds the standable side of a ledge");
+
+        // When nothing nearby has floor, fall back to the dealt position rather
+        // than placing someone in the air. The dealt position is an authored
+        // spawn point, so it is known good.
+        var noFloor = SpawnClearance.Find(P(0, 0), occupiedCentre, SEP, MAX, _ => false);
+        Check(noFloor.GaveUp, "no standable candidate: reports giving up");
+        Check(!noFloor.Moved, "no standable candidate: does not move the player");
+        Check(noFloor.Position.X == 0 && noFloor.Position.Z == 0, "falls back to the spawn point");
+
+        // The ground test must never override player separation.
+        var bothRules = SpawnClearance.Find(P(0, 0), occupiedCentre, SEP, MAX, _ => true);
+        Check(bothRules.Moved && SpawnClearance.IsClear(bothRules.Position, occupiedCentre, SEP),
+              "all-standable ground does not let it ignore other players");
+
+        // Sequential placement on a half-blocked spawn: everyone placed must be
+        // both clear of the others and on valid ground.
+        var standingPlaced = new List<GroundPoint>();
+        for (int player = 0; player < 8; player++)
+        {
+            var r = SpawnClearance.Find(P(0, 0), standingPlaced, SEP, MAX, onLedge);
+            if (r.GaveUp) continue;
+            Check(onLedge(r.Position), $"player {player} placed off the ledge");
+            Check(SpawnClearance.IsClear(r.Position, standingPlaced, SEP), $"player {player} overlaps someone");
+            standingPlaced.Add(r.Position);
+        }
+        Console.WriteLine($"   placed {standingPlaced.Count} players on the standable half");
+
         // 8. Degenerate input must not throw.
         Console.WriteLine("8. edge cases");
         Check(!SpawnClearance.Find(P(0, 0), null, SEP, MAX).Moved, "null occupancy handled");
