@@ -79,6 +79,7 @@ Logic that can be separated from Unity is, and is tested without the game:
 ```bash
 cd tests/SpawnAssignmentTests && dotnet run   # exit 0 = passed
 cd tests/CapMathTests         && dotnet run
+cd tests/SpawnClearanceTests  && dotnet run
 ```
 
 ## Licence

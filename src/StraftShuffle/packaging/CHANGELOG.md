@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Players no longer spawn inside each other. Each spawn is placed clear of
+  everyone already down, which matters most above four players where spawn
+  points have to be shared.
+
 ## 0.3.1
 
 - Fixed: the opening round of every match dealt the same spawns, so you kept

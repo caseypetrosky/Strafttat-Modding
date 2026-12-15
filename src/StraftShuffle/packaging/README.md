@@ -36,6 +36,18 @@ fine — anyone without it is unaffected.
   spawns apart, so this mod stops doing its own spreading and just decides who
   goes where. Nothing to configure.
 
+## No more spawning inside each other
+
+Above four players everyone has to share a spawn point, because maps only have
+four. Sharing a point is fine; sharing the same square metre is not. Each player
+is now placed clear of everyone already spawned, stepping outward in rings until
+it finds room — while staying inside the spawn point's own area, so nobody gets
+pushed into a wall.
+
+The game does try this itself and doesn't succeed: its respawn check asks how
+many colliders are near a spawn point but passes an empty buffer, so the answer
+is always zero and it takes the spot regardless of who is standing there.
+
 ## Settings
 
 `BepInEx/config/straftshuffle.cfg`
@@ -49,6 +61,9 @@ fine — anyone without it is unaffected.
 | `SharedPointOffsets` | `Auto` | Defers to UISpawnAddon when installed |
 | `RandomizeEachMatch` | `true` | Fresh arrangement every map |
 | `Salt` | `0` | Shifts the sequence |
+| `AvoidOccupiedSpawns` | `true` | Don't spawn on top of another player |
+| `MinimumSeparation` | `1.0` | Metres players must spawn apart |
+| `SearchRadiusFraction` | `0.8` | How far a player may be moved, as a fraction of the spawn point's radius |
 
 ## Check it's working
 
@@ -56,6 +71,7 @@ Press **F10** on the host during a match:
 
 ```
 spawns re-dealt so far  : 12
+spawns moved clear      : 3
 ```
 
 If that stays at `0`, the next line says why — usually too few players or a

@@ -42,6 +42,16 @@ namespace StraftShuffle
         /// <summary>How many spawns this plugin has actually placed.</summary>
         internal static int AppliedCount { get; private set; }
 
+        /// <summary>How many spawns were moved clear of another player.</summary>
+        internal static int NudgedCount { get; private set; }
+
+        /// <summary>
+        /// How many spawns found nowhere clear and were placed anyway. A rising
+        /// count means MinimumSeparation is too large for the crowd, or the
+        /// search radius too small.
+        /// </summary>
+        internal static int CrowdedCount { get; private set; }
+
         /// <summary>
         /// Why the last spawn was or was not re-dealt.
         /// </summary>
@@ -107,6 +117,26 @@ namespace StraftShuffle
                         (float)Math.Cos(angle) * radius, 0f, (float)Math.Sin(angle) * radius);
                 }
 
+                // Step clear of anyone already standing here. Spawns are
+                // sequential, so this sees the players placed before us.
+                var clearance = default(Clearance);
+                if (settings.AvoidOccupiedSpawns.Value && GameAccess.CanSeeSpawnedPlayers)
+                {
+                    float radius = GameAccess.SpawnPointRadius(__instance, slot.SpawnPointIndex, 3f);
+                    clearance = SpawnClearance.Find(
+                        new GroundPoint(position.x, position.z),
+                        GameAccess.SpawnedPlayerPositions(__instance),
+                        settings.MinimumSeparation.Value,
+                        radius * settings.SearchRadiusFraction.Value);
+
+                    // Only x and z move. Nudging y would drop a player through
+                    // the floor or leave them hanging above it.
+                    position = new Vector3(clearance.Position.X, position.y, clearance.Position.Z);
+
+                    if (clearance.Moved) NudgedCount++;
+                    else if (clearance.GaveUp) CrowdedCount++;
+                }
+
                 var rotation = Quaternion.Euler(0f, point.eulerAngles.y, 0f);
 
                 // Flag first, call second. If the call throws part-way we have
@@ -117,7 +147,9 @@ namespace StraftShuffle
 
                 AppliedCount++;
                 LastOutcome = $"round {round}: player {playerId} -> point {slot.SpawnPointIndex}"
-                              + (slot.Occupants > 1 ? $" (sharing with {slot.Occupants - 1}, ring {slot.Ring})" : " (alone)");
+                              + (slot.Occupants > 1 ? $" (sharing with {slot.Occupants - 1}, ring {slot.Ring})" : " (alone)")
+                              + (clearance.Moved ? ", moved clear of another player"
+                                 : clearance.GaveUp ? ", NOWHERE CLEAR - spawned anyway" : "");
                 Log.Info(LastOutcome);
 
                 return false;

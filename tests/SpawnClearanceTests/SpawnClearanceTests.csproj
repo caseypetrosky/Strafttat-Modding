@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Exercises StraftShuffle's spawn-clearance search off the game.
+       `dotnet run` here; exit 0 means every check passed. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>SpawnClearanceTests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../src/StraftShuffle/SpawnClearance.cs" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+
+</Project>

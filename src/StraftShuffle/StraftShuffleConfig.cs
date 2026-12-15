@@ -24,6 +24,9 @@ namespace StraftShuffle
         public readonly ConfigEntry<OffsetBehaviour> OffsetMode;
         public readonly ConfigEntry<int> Salt;
         public readonly ConfigEntry<bool> RandomizeEachMatch;
+        public readonly ConfigEntry<bool> AvoidOccupiedSpawns;
+        public readonly ConfigEntry<float> MinimumSeparation;
+        public readonly ConfigEntry<float> SearchRadiusFraction;
         public readonly ConfigEntry<KeyboardShortcut> ReportKey;
 
         public StraftShuffleConfig(ConfigFile config)
@@ -71,6 +74,28 @@ namespace StraftShuffle
                 "Hotkeys", "Report", new KeyboardShortcut(KeyCode.F10),
                 "Log what this plugin is doing, including the deal it would make right now. "
                 + "Works in a one-player lobby, where the shuffle itself does not run.");
+
+            AvoidOccupiedSpawns = config.Bind(
+                "Collision", "AvoidOccupiedSpawns", true,
+                "Keep players from spawning on top of each other. Above four players everyone "
+                + "has to share a spawn point, and sharing the same square metre gets people "
+                + "stuck in one another. Each player is placed clear of those already spawned.");
+
+            MinimumSeparation = config.Bind(
+                "Collision", "MinimumSeparation", 1.0f,
+                new ConfigDescription(
+                    "How far apart players must spawn, in metres. Roughly two player widths. "
+                    + "Too small and they still clip; too large and there is nowhere to put "
+                    + "everyone and the search gives up.",
+                    new AcceptableValueRange<float>(0f, 3f)));
+
+            SearchRadiusFraction = config.Bind(
+                "Collision", "SearchRadiusFraction", 0.8f,
+                new ConfigDescription(
+                    "How far from the dealt spot a player may be moved, as a fraction of the "
+                    + "spawn point's own radius. Staying inside that radius keeps them on ground "
+                    + "the map author laid out, rather than pushing them into a wall.",
+                    new AcceptableValueRange<float>(0.1f, 1f)));
 
             RandomizeEachMatch = config.Bind(
                 "Shuffle", "RandomizeEachMatch", true,

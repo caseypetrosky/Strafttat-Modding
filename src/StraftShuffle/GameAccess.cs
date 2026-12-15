@@ -33,6 +33,8 @@ namespace StraftShuffle
         private static FieldInfo _takeIndex;            // ScoreManager.TakeIndex
         private static MethodInfo _setActiveSpawnPoints;// PlayerManager.SetActiveSpawnPoints
         private static MethodInfo _spawnAt;             // PlayerManager.SpawnPlayer(int,int,Vector3,Quaternion)
+        private static FieldInfo _spawnedObject;        // PlayerManager.SpawnedObject (private)
+        private static Type _playerManagerType;
 
         /// <summary>
         /// True when every member we need was found. Checked once; if anything
@@ -71,6 +73,10 @@ namespace StraftShuffle
                 _setActiveSpawnPoints = AccessTools.Method(playerManager, "SetActiveSpawnPoints");
                 _spawnAt = AccessTools.Method(playerManager, "SpawnPlayer",
                     new[] { typeof(int), typeof(int), typeof(Vector3), typeof(Quaternion) });
+
+                // Private in the game, so AccessTools rather than a cast.
+                _spawnedObject = AccessTools.Field(playerManager, "SpawnedObject");
+                _playerManagerType = playerManager;
 
                 _usable = _currentSpawnPoints != null && _clientScript != null && _playerId != null
                           && _playerInstances != null && _scoreInstance != null && _takeIndex != null
@@ -128,6 +134,87 @@ namespace StraftShuffle
         {
             var client = _clientScript.GetValue(playerManager);
             return client == null ? -1 : (int)_playerId.GetValue(client);
+        }
+
+        /// <summary>
+        /// The radius the map author gave a spawn point, or
+        /// <paramref name="fallback"/> if it cannot be read.
+        /// </summary>
+        /// <remarks>
+        /// SpawnPoint exposes Radius as a read-only property over a serialised
+        /// field, set per point in the scene and defaulting to 3 metres. It
+        /// bounds how far a player may be nudged: within it the ground is
+        /// authored and walkable, outside it nothing is promised.
+        /// </remarks>
+        public static float SpawnPointRadius(object playerManager, int index, float fallback)
+        {
+            try
+            {
+                if (!(_currentSpawnPoints.GetValue(playerManager) is Array points)) return fallback;
+                if (index < 0 || index >= points.Length) return fallback;
+
+                var point = points.GetValue(index);
+                if (point == null) return fallback;
+
+                var radius = AccessTools.Property(point.GetType(), "Radius");
+                if (radius == null) return fallback;
+
+                return Convert.ToSingle(radius.GetValue(point));
+            }
+            catch
+            {
+                return fallback;
+            }
+        }
+
+        /// <summary>
+        /// Whether the spawned-body lookup resolved. Collision avoidance needs
+        /// it; the shuffle itself does not, so this is reported separately
+        /// rather than disabling the whole plugin.
+        /// </summary>
+        public static bool CanSeeSpawnedPlayers
+        {
+            get
+            {
+                if (!_resolved) Resolve();
+                return _spawnedObject != null && _playerManagerType != null;
+            }
+        }
+
+        /// <summary>
+        /// Ground positions of every player already spawned, except the one
+        /// being placed.
+        /// </summary>
+        /// <remarks>
+        /// Read from each PlayerManager's own SpawnedObject rather than from a
+        /// physics query. That answers exactly "where are the other players",
+        /// with no layer mask to guess at - and avoids repeating vanilla's own
+        /// attempt, which passes a null buffer to OverlapSphereNonAlloc and so
+        /// always counts zero.
+        ///
+        /// Spawning is sequential, one server RPC per player, so this sees the
+        /// players placed before this one and not those still to come. That is
+        /// what makes avoidance work at all: each arrival steps around those
+        /// already down.
+        /// </remarks>
+        public static List<GroundPoint> SpawnedPlayerPositions(object excluding)
+        {
+            var positions = new List<GroundPoint>();
+            if (!CanSeeSpawnedPlayers) return positions;
+
+            foreach (var manager in UnityEngine.Object.FindObjectsOfType(_playerManagerType))
+            {
+                if (ReferenceEquals(manager, excluding)) continue;
+
+                var body = _spawnedObject.GetValue(manager) as GameObject;
+                if (body == null) continue;            // not spawned, or destroyed
+                if (!body.activeInHierarchy) continue; // despawned but not yet gone
+
+                var p = body.transform.position;
+                positions.Add(new GroundPoint(p.x, p.z));
+            }
+
+            return positions;
         }
 
         /// <summary>

@@ -168,6 +168,43 @@ Measured over 200 matches looking only at round 0, on a four-point map:
 Setting `RandomizeEachMatch = false` restores the old fixed behaviour, which is
 useful when reproducing a bug.
 
+## Collision avoidance
+
+Above four players spawn points must be shared, and a fixed per-player offset
+does not help once two players are dealt to the same place. Each spawn is
+therefore checked against everyone already down and stepped outward in rings
+until it clears them.
+
+**Vanilla attempts this and fails.** `PlayerManager.ReturnSpawnPoint` asks:
+
+```csharp
+int size = Physics.OverlapSphereNonAlloc(spawnPoint.transform.position, spawnPoint.Radius, null, 5);
+if (size == 0) { return spawnPoint.transform; }
+```
+
+The results buffer is `null`, so nothing can be written to it and the count is
+always zero — the check always passes and the first shuffled point is taken
+whether or not somebody is standing in it.
+
+Occupancy here is read from each `PlayerManager`'s own private `SpawnedObject`
+rather than from a physics query. That answers exactly "where are the other
+players", with no layer mask to guess at, and avoids repeating the above.
+
+Spawning is sequential — one server RPC per player — so each arrival sees those
+placed before it and steps around them. That is what makes the approach work
+without any coordination.
+
+The search stays within `SearchRadiusFraction` of the spawn point's own
+`Radius` (a serialised field, 3 m by default). Inside that radius the ground is
+authored and walkable; beyond it nothing is promised, so a player is never
+moved out of it. If every candidate is taken the player is spawned at the dealt
+position anyway and the report counts it — an overlapping spawn is recoverable,
+a missing one is not.
+
+`SpawnClearance` is pure, with no Unity types, and tested off the game in
+`tests/SpawnClearanceTests`: ten players dealt to a single point are all placed
+without overlap.
+
 ## Design notes
 
 **Where it patches.** `PlayerManager` has two `SpawnPlayer` overloads. The

@@ -199,6 +199,14 @@ namespace StraftShuffle
                          + (ShouldOffsetSharedPoints ? "" : " (left to UISpawnAddon)"));
                 Log.Info($"spawns re-dealt so far  : {RoundSpawnPatch.AppliedCount}");
                 Log.Info($"last spawn outcome      : {RoundSpawnPatch.LastOutcome}");
+                Log.Info($"collision avoidance     : "
+                         + (!Settings.AvoidOccupiedSpawns.Value ? "off in config"
+                            : !GameAccess.CanSeeSpawnedPlayers ? "UNAVAILABLE (cannot read spawned players)"
+                            : $"on, {Settings.MinimumSeparation.Value}m apart"));
+                Log.Info($"spawns moved clear      : {RoundSpawnPatch.NudgedCount}");
+                if (RoundSpawnPatch.CrowdedCount > 0)
+                    Log.Warn($"spawns with nowhere clear: {RoundSpawnPatch.CrowdedCount} "
+                             + "- lower MinimumSeparation or raise SearchRadiusFraction.");
 
                 if (!GameAccess.Usable)
                 {
